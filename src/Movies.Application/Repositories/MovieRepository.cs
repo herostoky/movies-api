@@ -140,18 +140,29 @@ public class MovieRepository : IMovieRepository
         var movies = await connection.QueryAsync(
             new CommandDefinition("""
                                   SELECT m.id AS Id, m.slug AS Slug, m.title AS Title, m.year_of_release AS YearOfRelease,
-                                           string_agg(DISTINCT g.name, ', ') As Genres
+                                           string_agg(DISTINCT g.name, ', ') As Genres,
+                                           ROUND(AVG(r.rating), 1) AS rating,
+                                           my_r.rating AS user_rating
                                   FROM movies m
                                   LEFT JOIN genres g
                                        ON g.fk_movie_id = m.id
-                                  GROUP BY m.id
-                                  """, cancellationToken: cancellationToken));
+                                  LEFT JOIN ratings r
+                                       ON r.fk_movie_id = m.id
+                                  LEFT JOIN ratings my_r
+                                       ON my_r.fk_movie_id = m.id
+                                       AND my_r.fictive_user_id = @userId
+                                  GROUP BY m.id, my_r.rating
+                                  """, 
+                new { userId },
+                cancellationToken: cancellationToken));
 
         return movies.Select(x => new Movie
         {
             Id = x.id,
             Title = x.title,
             YearOfRelease = x.yearofrelease,
+            Rating = x.rating,
+            UserRating = x.user_rating,
             Genres = Enumerable.ToList(x.genres.Split(", "))
         });
     }
